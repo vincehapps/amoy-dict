@@ -1,3 +1,11 @@
+export interface EntryRegion {
+  /** Percent of the page width/height. */
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
 export interface Entry {
   id: string;
   headword: string;
@@ -5,11 +13,14 @@ export interface Entry {
   letter: string;
   page: number;
   scanPage: number;
-  body: string;
+  /** Romanization/gloss text; loaded separately (search-text.json). */
+  body?: string;
   /** Han characters, OCR'd from the page image (scripts/ocr-chinese.py). */
   chinese?: string;
   /** Set by the admin page once a human has checked the entry against the scan. */
   verified?: boolean;
+  /** Highlight boxes on the page scan, as percentages of the page. */
+  regions?: EntryRegion[];
 }
 
 export interface LetterCount {
@@ -66,11 +77,14 @@ export function normalizeText(value: string): string {
     .trim();
 }
 
-export function buildIndex(entries: Entry[]): SearchableEntry[] {
-  return entries.map((entry) => ({
+export function buildIndex(
+  entries: Entry[],
+  bodyTexts?: string[] | null,
+): SearchableEntry[] {
+  return entries.map((entry, index) => ({
     entry,
     headwordNorm: normalizeText(entry.headword),
-    bodyNorm: normalizeText(entry.body),
+    bodyNorm: normalizeText(bodyTexts?.[index] ?? entry.body ?? ""),
   }));
 }
 
@@ -116,7 +130,7 @@ export function snippetFor(entry: Entry, query: string): string {
       end < entry.chinese.length ? "…" : ""
     }`;
   }
-  const body = entry.body;
+  const body = entry.body ?? "";
   const q = query.trim().toLowerCase();
   if (!q || q.length < 2) return body.slice(0, 150);
   const index = body.toLowerCase().indexOf(q);
@@ -128,4 +142,9 @@ export function snippetFor(entry: Entry, query: string): string {
 
 export function scanUrl(entry: Entry): string {
   return `https://archive.org/details/cu31924023550878/page/n${entry.scanPage - 1}/mode/2up`;
+}
+
+/** Path of the local page scan image for a printed page number. */
+export function pageImagePath(page: number): string {
+  return `${import.meta.env.BASE_URL}pages/p${String(page).padStart(3, "0")}.jpg`;
 }

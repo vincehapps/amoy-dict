@@ -480,6 +480,71 @@ a {
   color: var(--accent-ink);
 }
 
+/* Guide ---------------------------------------------------------------------- */
+
+.guide-link,
+.guide-back {
+  flex: none;
+  align-self: center;
+  padding: 4px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  color: var(--ink-soft);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-decoration: none;
+  text-transform: uppercase;
+  transition: color 0.15s, border-color 0.15s;
+}
+
+.guide-link:hover,
+.guide-link:focus-visible,
+.guide-back:hover,
+.guide-back:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.guide-head .lede {
+  margin-top: 0;
+}
+
+.guide-pages {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 34px;
+  padding: 38px 0 10px;
+}
+
+.guide-page {
+  width: min(760px, 100%);
+  margin: 0;
+}
+
+.guide-page a {
+  display: block;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+
+.guide-page img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.guide-page figcaption {
+  margin-top: 8px;
+  color: var(--ink-faint);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
 /* Entry detail -------------------------------------------------------------- */
 
 .detail-pane {
@@ -566,10 +631,23 @@ a {
   margin: 0 0 30px;
 }
 
-.entry-scan a {
+.scan-stage {
+  position: relative;
   display: block;
+  width: 100%;
+}
+
+.scan-open {
+  padding: 0;
   border: 1px solid var(--line);
   background: #fff;
+  cursor: zoom-in;
+  text-align: inherit;
+}
+
+.scan-open:hover,
+.scan-open:focus-visible {
+  border-color: var(--accent);
 }
 
 .entry-scan img {
@@ -578,13 +656,130 @@ a {
   height: auto;
 }
 
+.scan-highlight {
+  position: absolute;
+  border: 2px solid var(--accent);
+  background: rgba(176, 83, 45, 0.14);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.75);
+  pointer-events: none;
+}
+
 .entry-scan figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
   margin-top: 8px;
   color: var(--ink-faint);
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
+}
+
+.scan-caption-actions {
+  display: flex;
+  gap: 14px;
+}
+
+.scan-caption-actions button {
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--accent-ink);
+  font-size: inherit;
+  font-weight: 700;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+.scan-caption-actions button:hover,
+.scan-caption-actions button:focus-visible {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.scan-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(28, 24, 20, 0.78);
+}
+
+.scan-modal-panel {
+  display: flex;
+  flex-direction: column;
+  width: min(920px, 100%);
+  height: min(92vh, 1100px);
+  background: var(--paper);
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.35);
+}
+
+.scan-modal-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-soft);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.scan-modal-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.scan-modal-controls button {
+  min-width: 32px;
+  padding: 5px 9px;
+  background: transparent;
+  border: 1px solid var(--line-strong);
+  border-radius: 2px;
+  color: var(--ink-soft);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.scan-modal-controls button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.scan-modal-scale {
+  min-width: 42px;
+  text-align: center;
+  color: var(--ink-faint);
+}
+
+.scan-modal-scroll {
+  flex: 1;
+  overflow: auto;
+  background: #ded6c6;
+}
+
+.scan-stage-zoom {
+  margin: 0 auto;
+}
+
+.scan-stage-zoom img {
+  max-width: none;
 }
 
 .entry-actions {
@@ -613,7 +808,7 @@ a {
 }
 
 .copy-button {
-  margin-left: auto;
+  margin-left: 0;
   padding: 8px 12px;
   background: transparent;
   border: 1px solid var(--line-strong);
@@ -627,6 +822,72 @@ a {
 }
 
 .copy-button:hover {
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.entry-actions .copy-button:first-of-type {
+  margin-left: auto;
+}
+
+.page-jump {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  color: var(--ink-faint);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.page-jump input {
+  width: 72px;
+  padding: 5px 8px;
+  background: transparent;
+  border: 1px solid var(--line-strong);
+  border-radius: 2px;
+  color: var(--ink);
+  font: inherit;
+  letter-spacing: 0.06em;
+}
+
+.page-jump button {
+  padding: 5px 11px;
+  background: transparent;
+  border: 1px solid var(--line-strong);
+  border-radius: 2px;
+  color: var(--ink-soft);
+  font: inherit;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.page-jump button:hover,
+.page-jump input:focus-visible,
+.page-jump button:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.page-clear {
+  flex: none;
+  padding: 5px 10px;
+  background: transparent;
+  border: 1px solid var(--line-strong);
+  border-radius: 2px;
+  color: var(--ink-soft);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.page-clear:hover,
+.page-clear:focus-visible {
   border-color: var(--accent);
   color: var(--accent-ink);
 }

@@ -4,15 +4,20 @@ import {
   useMemo,
   useRef,
   useState,
+  type FormEvent,
 } from "react";
 import {
   buildIndex,
+  pageImagePath,
   scanUrl,
   searchEntries,
   type DictionaryData,
   type Entry,
+  type EntryRegion,
   type LetterCount,
 } from "./lib/dictionary";
+import Guide from "./Guide";
+
 
 const PAGE_SIZE = 120;
 
@@ -20,15 +25,20 @@ interface AppParams {
   q: string;
   letter: string;
   entry: string | null;
+  page?: number | null;
+  guide?: boolean;
 }
 
 function readParams(): AppParams {
   const params = new URLSearchParams(window.location.search);
   const rawLetter = (params.get("letter") ?? "A").toUpperCase();
+  const rawPage = Number(params.get("page"));
   return {
     q: params.get("q") ?? "",
     letter: /^[A-Z]$/.test(rawLetter) ? rawLetter : "A",
     entry: params.get("entry"),
+    page: Number.isInteger(rawPage) && rawPage > 0 ? rawPage : null,
+    guide: params.get("guide") === "1",
   };
 }
 
@@ -37,6 +47,7 @@ function writeUrl(params: AppParams, mode: "push" | "replace" = "replace") {
   if (params.q.trim()) search.set("q", params.q.trim());
   search.set("letter", params.letter);
   if (params.entry) search.set("entry", params.entry);
+  if (params.page) search.set("page", String(params.page));
   const url = `${window.location.pathname}?${search.toString()}`;
   window.history[mode === "push" ? "pushState" : "replaceState"](null, "", url);
 }
@@ -55,8 +66,93 @@ function HighlightedHeadword({ text, query }: { text: string; query: string }) {
   );
 }
 
+function ScanHighlights({ entry }: { entry: Entry }) {
+  if (!entry.regions?.length) return null;
+  return (
+    <>
+      {entry.regions.map((region, index) => (
+        <span
+          key={index}
+          className="scan-highlight"
+          style={{
+            left: `${region.x}%`,
+            top: `${region.y}%`,
+            width: `${region.w}%`,
+            height: `${region.h}%`,
+          }}
+        />
+      ))}
+    </>
+  );
+}
+
+function ScanZoom({ entry, onClose }: { entry: Entry; onClose: () => void }) {
+  const [scale, setScale] = useState(1);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  return (
+    <div
+      className="scan-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Scan of printed page ${entry.page}`}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <div className="scan-modal-panel">
+        <div className="scan-modal-bar">
+          <span>Printed page {entry.page}</span>
+          <div className="scan-modal-controls">
+            <button
+              type="button"
+              onClick={() => setScale((value) => Math.max(1, value - 0.5))}
+              disabled={scale <= 1}
+            >
+              −
+            </button>
+            <span className="scan-modal-scale">{Math.round(scale * 100)}%</span>
+            <button
+              type="button"
+              onClick={() => setScale((value) => Math.min(4, value + 0.5))}
+              disabled={scale >= 4}
+            >
+              +
+            </button>
+            <button type="button" onClick={onClose}>
+              Close
+            </button>
+          </div>
+        </div>
+        <div className="scan-modal-scroll">
+          <div
+            className="scan-stage scan-stage-zoom"
+            style={{ width: `${scale * 100}%` }}
+          >
+            <img
+              src={pageImagePath(entry.page)}
+              alt={`Scan of printed page ${entry.page}`}
+            />
+            <ScanHighlights entry={entry} />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function EntryDetail({ entry, onBack }: { entry: Entry; onBack: () => void }) {
   const [copied, setCopied] = useState(false);
+  const [copiedChinese, setCopiedChinese] = useState(false);
+  const [copiedScan, setCopiedScan] = useState(false);
+  const [zoomOpen, setZoomOpen] = useState(false);
   const copyTimer = useRef<number | null>(null);
 
   useEffect(() => {
@@ -65,17 +161,41 @@ function EntryDetail({ entry, onBack }: { entry: Entry; onBack: () => void }) {
     };
   }, []);
 
+  function flash(setter: (value: boolean) => void) {
+    setter(true);
+    if (copyTimer.current) window.clearTimeout(copyTimer.current);
+    copyTimer.current = window.setTimeout(() => setter(false), 1800);
+  }
+
   async function copyLink() {
     const url = new URL(window.location.href);
     url.searchParams.set("letter", entry.letter);
     url.searchParams.set("entry", entry.id);
     try {
       await navigator.clipboard.writeText(url.toString());
-      setCopied(true);
-      if (copyTimer.current) window.clearTimeout(copyTimer.current);
-      copyTimer.current = window.setTimeout(() => setCopied(false), 1800);
+      flash(setCopied);
     } catch {
       setCopied(false);
+    }
+  }
+
+  async function copyChinese() {
+    if (!entry.chinese) return;
+    try {
+      await navigator.clipboard.writeText(entry.chinese);
+      flash(setCopiedChinese);
+    } catch {
+      setCopiedChinese(false);
+    }
+  }
+
+  async function copyScanLink() {
+    try {
+      const url = new URL(pageImagePath(entry.page), window.location.origin);
+      await navigator.clipboard.writeText(url.toString());
+      flash(setCopiedScan);
+    } catch {
+      setCopiedScan(false);
     }
   }
 
@@ -98,18 +218,30 @@ function EntryDetail({ entry, onBack }: { entry: Entry; onBack: () => void }) {
         </p>
       ) : null}
       <figure className="entry-scan">
-        <a
-          href={`${import.meta.env.BASE_URL}pages/p${String(entry.page).padStart(3, "0")}.jpg`}
-          target="_blank"
-          rel="noreferrer"
+        <button
+          type="button"
+          className="scan-open scan-stage"
+          onClick={() => setZoomOpen(true)}
+          aria-label={`Enlarge scan of printed page ${entry.page}`}
         >
           <img
-            src={`${import.meta.env.BASE_URL}pages/p${String(entry.page).padStart(3, "0")}.jpg`}
+            src={pageImagePath(entry.page)}
             alt={`Scan of printed page ${entry.page}`}
             loading="lazy"
           />
-        </a>
-        <figcaption>Printed page {entry.page}</figcaption>
+          <ScanHighlights entry={entry} />
+        </button>
+        <figcaption>
+          <span>Printed page {entry.page}</span>
+          <span className="scan-caption-actions">
+            <button type="button" onClick={() => setZoomOpen(true)}>
+              Zoom in
+            </button>
+            <button type="button" onClick={copyScanLink}>
+              {copiedScan ? "Page link copied" : "Copy page link"}
+            </button>
+          </span>
+        </figcaption>
       </figure>
       <div className="entry-actions">
         <a
@@ -123,7 +255,15 @@ function EntryDetail({ entry, onBack }: { entry: Entry; onBack: () => void }) {
         <button className="copy-button" type="button" onClick={copyLink}>
           {copied ? "Link copied" : "Copy link"}
         </button>
+        {entry.chinese ? (
+          <button className="copy-button" type="button" onClick={copyChinese}>
+            {copiedChinese ? "Characters copied" : "Copy 汉字"}
+          </button>
+        ) : null}
       </div>
+      {zoomOpen ? (
+        <ScanZoom entry={entry} onClose={() => setZoomOpen(false)} />
+      ) : null}
       <aside className="caveat">
         <strong>About this entry.</strong> The page scan above is shown from the
         1883 printed book. The Chinese characters are OCR'd from that scan, so
@@ -154,12 +294,21 @@ function EmptyDetail({ total }: { total: number }) {
 
 export default function App() {
   const [initialParams] = useState<AppParams>(readParams);
+  if (initialParams.guide) return <Guide />;
   const [data, setData] = useState<DictionaryData | null>(null);
+  const [regionsById, setRegionsById] = useState<Record<string, EntryRegion[]>>({});
+  const [bodyTexts, setBodyTexts] = useState<string[] | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [query, setQuery] = useState(initialParams.q);
   const [letter, setLetter] = useState(initialParams.letter);
   const [selectedId, setSelectedId] = useState<string | null>(
     initialParams.entry,
+  );
+  const [pageFilter, setPageFilter] = useState<number | null>(
+    initialParams.page ?? null,
+  );
+  const [pageInput, setPageInput] = useState(
+    initialParams.page ? String(initialParams.page) : "",
   );
   const [visible, setVisible] = useState(PAGE_SIZE);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -183,12 +332,61 @@ export default function App() {
     };
   }, []);
 
+  // Highlight boxes and romanization search text are separate files so the
+  // first load stays small. Fetch them after the entry list has rendered.
+  useEffect(() => {
+    if (!data) return;
+    let alive = true;
+    fetch(`${import.meta.env.BASE_URL}regions.json`)
+      .then((response) => (response.ok ? response.json() : null))
+      .then((raw: Record<string, number[][]> | null) => {
+        if (!alive || !raw) return;
+        const next: Record<string, EntryRegion[]> = {};
+        for (const [id, boxes] of Object.entries(raw)) {
+          next[id] = boxes.map(([x, y, w, h]) => ({ x, y, w, h }));
+        }
+        setRegionsById(next);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [data]);
+
+  useEffect(() => {
+    if (!data || bodyTexts) return;
+    let alive = true;
+    let timer = 0;
+    const load = () => {
+      fetch(`${import.meta.env.BASE_URL}search-text.json`)
+        .then((response) => (response.ok ? response.json() : null))
+        .then((texts: string[] | null) => {
+          if (alive && Array.isArray(texts)) setBodyTexts(texts);
+        })
+        .catch(() => {});
+    };
+    if (typeof window.requestIdleCallback === "function") {
+      const handle = window.requestIdleCallback(load, { timeout: 2000 });
+      return () => {
+        alive = false;
+        window.cancelIdleCallback(handle);
+      };
+    }
+    timer = window.setTimeout(load, 600);
+    return () => {
+      alive = false;
+      window.clearTimeout(timer);
+    };
+  }, [data, bodyTexts]);
+
   useEffect(() => {
     const onPop = () => {
       const params = readParams();
       setQuery(params.q);
       setLetter(params.letter);
       setSelectedId(params.entry);
+      setPageFilter(params.page ?? null);
+      setPageInput(params.page ? String(params.page) : "");
       setVisible(PAGE_SIZE);
     };
     window.addEventListener("popstate", onPop);
@@ -211,7 +409,10 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const index = useMemo(() => (data ? buildIndex(data.entries) : []), [data]);
+  const index = useMemo(
+    () => (data ? buildIndex(data.entries, bodyTexts) : []),
+    [data, bodyTexts],
+  );
   const byId = useMemo(() => {
     const map = new Map<string, Entry>();
     for (const entry of data?.entries ?? []) map.set(entry.id, entry);
@@ -229,18 +430,32 @@ export default function App() {
     () => (data ? data.entries.filter((entry) => entry.letter === letter) : []),
     [data, letter],
   );
+  const pageEntries = useMemo(
+    () =>
+      data && pageFilter !== null
+        ? data.entries.filter((entry) => entry.page === pageFilter)
+        : [],
+    [data, pageFilter],
+  );
   const results: Entry[] = isSearching
     ? searchHits.map((hit) => hit.entry)
-    : browseEntries;
+    : pageFilter !== null
+      ? pageEntries
+      : browseEntries;
 
   const selectedEntry = selectedId ? byId.get(selectedId) : undefined;
+  const selectedWithRegions = useMemo(() => {
+    if (!selectedEntry) return undefined;
+    const regions = regionsById[selectedEntry.id];
+    return regions ? { ...selectedEntry, regions } : selectedEntry;
+  }, [selectedEntry, regionsById]);
 
   const selectEntry = useCallback(
     (entry: Entry, mode: "push" | "replace" = "push") => {
       setSelectedId(entry.id);
-      writeUrl({ q: query, letter, entry: entry.id }, mode);
+      writeUrl({ q: query, letter, entry: entry.id, page: pageFilter }, mode);
     },
-    [query, letter],
+    [query, letter, pageFilter],
   );
 
   useEffect(() => {
@@ -254,7 +469,12 @@ export default function App() {
     if (first) {
       setSelectedId(first.id);
       writeUrl(
-        { q: "", letter: initialParams.letter, entry: first.id },
+        {
+          q: "",
+          letter: initialParams.letter,
+          entry: first.id,
+          page: initialParams.page ?? null,
+        },
         "replace",
       );
     }
@@ -262,17 +482,39 @@ export default function App() {
 
   function handleQuery(value: string) {
     setQuery(value);
+    setPageFilter(null);
+    setPageInput("");
     setVisible(PAGE_SIZE);
     setSelectedId(null);
-    writeUrl({ q: value, letter, entry: null }, "replace");
+    writeUrl({ q: value, letter, entry: null, page: null }, "replace");
   }
 
   function handleLetter(nextLetter: string) {
     setLetter(nextLetter);
     setQuery("");
+    setPageFilter(null);
+    setPageInput("");
     setVisible(PAGE_SIZE);
     setSelectedId(null);
-    writeUrl({ q: "", letter: nextLetter, entry: null }, "replace");
+    writeUrl({ q: "", letter: nextLetter, entry: null, page: null }, "replace");
+  }
+
+  function handlePageSubmit(event: FormEvent) {
+    event.preventDefault();
+    const page = Math.round(Number(pageInput));
+    if (!Number.isFinite(page) || page < 1 || page > 598) return;
+    setPageFilter(page);
+    setPageInput(String(page));
+    setQuery("");
+    setVisible(PAGE_SIZE);
+    setSelectedId(null);
+    writeUrl({ q: "", letter, entry: null, page }, "push");
+  }
+
+  function clearPageFilter() {
+    setPageFilter(null);
+    setPageInput("");
+    writeUrl({ q: query, letter, entry: null, page: null }, "replace");
   }
 
   function clearSearch() {
@@ -315,6 +557,9 @@ export default function App() {
           <div className="masthead-top">
             <span className="eyebrow">Macgowan · 1883</span>
             <span className="edition">Amoy (Xiamen) Hokkien · First digital edition</span>
+            <a className="guide-link" href="?guide=1">
+              Pronunciation guide
+            </a>
           </div>
           <h1>
             English–<em>Amoy</em> Dictionary
@@ -383,15 +628,36 @@ export default function App() {
               <button
                 key={item.letter}
                 type="button"
-                className={`letter${!isSearching && item.letter === letter ? " is-active" : ""}`}
+                className={`letter${
+                  !isSearching && pageFilter === null && item.letter === letter
+                    ? " is-active"
+                    : ""
+                }`}
                 onClick={() => handleLetter(item.letter)}
-                aria-pressed={!isSearching && item.letter === letter}
+                aria-pressed={
+                  !isSearching && pageFilter === null && item.letter === letter
+                }
                 title={`${item.count.toLocaleString()} entries starting with ${item.letter}`}
               >
                 {item.letter}
               </button>
             ))}
           </div>
+
+          <form className="page-jump" onSubmit={handlePageSubmit}>
+            <label htmlFor="page-jump-input">Go to printed page</label>
+            <input
+              id="page-jump-input"
+              type="number"
+              min={1}
+              max={598}
+              inputMode="numeric"
+              value={pageInput}
+              onChange={(event) => setPageInput(event.target.value)}
+              placeholder="1–598"
+            />
+            <button type="submit">Go</button>
+          </form>
         </div>
 
         <main className="workspace">
@@ -407,6 +673,13 @@ export default function App() {
                       {trimmedQuery}”
                     </p>
                   </>
+                ) : pageFilter !== null ? (
+                  <>
+                    <p className="results-kicker">Browse</p>
+                    <p className="results-title">
+                      Page {pageFilter} · {results.length.toLocaleString()} entries
+                    </p>
+                  </>
                 ) : (
                   <>
                     <p className="results-kicker">Browse</p>
@@ -416,10 +689,19 @@ export default function App() {
                   </>
                 )}
               </div>
-              {!isSearching && headingLetter ? (
+              {!isSearching && pageFilter === null && headingLetter ? (
                 <span className="results-range" aria-hidden="true">
                   {letter}
                 </span>
+              ) : null}
+              {!isSearching && pageFilter !== null ? (
+                <button
+                  type="button"
+                  className="page-clear"
+                  onClick={clearPageFilter}
+                >
+                  Clear page
+                </button>
               ) : null}
             </div>
 
@@ -427,8 +709,9 @@ export default function App() {
               <div className="empty-results">
                 <h3>No entries found</h3>
                 <p>
-                  Try a shorter spelling, or search the romanization instead of the
-                  English word.
+                  {pageFilter !== null && !isSearching
+                    ? "No entries start on this printed page. Try another page number."
+                    : "Try a shorter spelling, or search the romanization instead of the English word."}
                 </p>
                 {isSearching ? (
                   <button type="button" onClick={clearSearch}>
@@ -460,7 +743,12 @@ export default function App() {
                             </span>
                           ) : null}
                         </span>
-                        <span className="result-page">{entry.page}</span>
+                        <span
+                          className="result-page"
+                          title={`Printed page ${entry.page}`}
+                        >
+                          p. {entry.page}
+                        </span>
                       </button>
                     </li>
                   ))}
@@ -477,7 +765,11 @@ export default function App() {
                 ) : (
                   <p className="list-end">
                     End of {results.length.toLocaleString()}{" "}
-                    {isSearching ? "matches" : `entries for ${letter}`}
+                    {isSearching
+                      ? "matches"
+                      : pageFilter !== null
+                        ? `entries on page ${pageFilter}`
+                        : `entries for ${letter}`}
                   </p>
                 )}
               </>
@@ -485,13 +777,16 @@ export default function App() {
           </section>
 
           <section className="detail-pane" aria-label="Entry">
-            {selectedEntry ? (
+            {selectedWithRegions ? (
               <EntryDetail
-                key={selectedEntry.id}
-                entry={selectedEntry}
+                key={selectedWithRegions.id}
+                entry={selectedWithRegions}
                 onBack={() => {
                   setSelectedId(null);
-                  writeUrl({ q: query, letter, entry: null }, "replace");
+                  writeUrl(
+                    { q: query, letter, entry: null, page: pageFilter },
+                    "replace",
+                  );
                 }}
               />
             ) : (

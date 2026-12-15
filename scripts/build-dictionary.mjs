@@ -190,6 +190,44 @@ function chineseForEntry(entry) {
   return chunks.join(" ");
 }
 
+/**
+ * Highlight boxes for an entry's lines on its page image, as percentages of
+ * the page (left, top, width, height). One box per column band that the entry
+ * touches, so entries that wrap across columns highlight each part.
+ */
+function regionForEntry(entry) {
+  const lines = entry.parts
+    .map((part) => part.line)
+    .filter((line) => line.page === entry.page);
+  if (!lines.length) return null;
+  const width = lines[0].pageWidth;
+  const height = lines[0].pageHeight;
+  const clamp = (n) => Math.round(Math.max(0, Math.min(100, n)) * 10) / 10;
+  const byCol = new Map();
+  for (const line of lines) {
+    const group = byCol.get(line.col) ?? {
+      left: line.col === "L" ? line.leftMargin - 4 : line.boundary - 2,
+      right:
+        line.col === "L"
+          ? line.boundary + 2
+          : Math.min(line.pageWidth - 6, line.rightMargin + 186),
+      y0: Infinity,
+      y1: -Infinity,
+    };
+    group.y0 = Math.min(group.y0, line.y - 3);
+    group.y1 = Math.max(group.y1, (line.y2 ?? line.y + 7) + 3);
+    byCol.set(line.col, group);
+  }
+  return [...byCol.values()]
+    .map((g) => ({
+      x: clamp((g.left / width) * 100),
+      y: clamp((g.y0 / height) * 100),
+      w: clamp(((g.right - g.left) / width) * 100),
+      h: clamp(((g.y1 - g.y0) / height) * 100),
+    }))
+    .sort((a, b) => a.y - b.y);
+}
+
 // Rebuild lines from positioned words, per column.
 const allLines = [];
 for (let p = 0; p < pages.length; p++) {
@@ -223,6 +261,9 @@ for (let p = 0; p < pages.length; p++) {
       y: r.y,
       y2: r.y2,
       x: r.words[0].x,
+      x2: Math.max(...r.words.map((w) => w.x2)),
+      pageWidth: pages[p].width,
+      pageHeight: pages[p].height,
       // The OCR pass keys every line by page + column + rounded y, so the two
       // runs must share this exact string.
       key: `${r.col}|${r.y.toFixed(1)}`,
@@ -325,6 +366,7 @@ for (const e of entries) {
   if (!body) continue;
 
   const chinese = chineseForEntry(e);
+  const regions = regionForEntry(e);
 
   const key = headword.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const n = (seen.get(key) ?? 0) + 1;
@@ -340,6 +382,7 @@ for (const e of entries) {
     scanPage: e.page,
     body,
     ...(chinese ? { chinese } : {}),
+    ...(regions ? { regions } : {}),
   });
   rawLines.push(JSON.stringify({ id, headword, page: printedPage, raw: e.raw.join("\n") }));
 }
@@ -383,30 +426,57 @@ output.sort((a, b) => a.key.localeCompare(b.key));
 const letters = {};
 for (const e of output) letters[e.letter] = (letters[e.letter] ?? 0) + 1;
 
-const dataset = {
-  meta: {
-    title: "English and Chinese Dictionary of the Amoy Dialect",
-    author: "Rev. J. Macgowan",
-    year: 1883,
-    source: `https://archive.org/details/${IA_ID}`,
-    totalEntries: output.length,
-    letters: Object.keys(letters)
-      .sort()
-      .map((letter) => ({ letter, count: letters[letter] })),
-    note:
-      "Automatically extracted from the scanned 1883 edition. English headwords and the Amoy romanization come from the PDF text layer; the Chinese characters are OCR'd from the page image and may contain recognition errors.",
-    ocrCoverage: output.filter((e) => e.chinese).length,
-    ocrDpi,
-    verifiedCount: output.filter((e) => e.verified).length,
-    editedCount,
-  },
-  entries: output,
+// The app's first paint needs only the list fields (headword, page, Chinese).
+// The romanization/gloss text and the scan highlight boxes are much larger,
+// so they ship as separate files the app loads in the background: older or
+// slower phones stay fast, and offline caching stays small.
+const meta = {
+  title: "English and Chinese Dictionary of the Amoy Dialect",
+  author: "Rev. J. Macgowan",
+  year: 1883,
+  source: `https://archive.org/details/${IA_ID}`,
+  totalEntries: output.length,
+  letters: Object.keys(letters)
+    .sort()
+    .map((letter) => ({ letter, count: letters[letter] })),
+  note:
+    "Automatically extracted from the scanned 1883 edition. English headwords and the Amoy romanization come from the PDF text layer; the Chinese characters are OCR'd from the page image and may contain recognition errors.",
+  ocrCoverage: output.filter((e) => e.chinese).length,
+  ocrDpi,
+  verifiedCount: output.filter((e) => e.verified).length,
+  editedCount,
 };
 
+const dataset = {
+  meta,
+  entries: output.map((entry) => ({
+    id: entry.id,
+    headword: entry.headword,
+    key: entry.key,
+    letter: entry.letter,
+    page: entry.page,
+    scanPage: entry.scanPage,
+    ...(entry.chinese ? { chinese: entry.chinese } : {}),
+  })),
+};
+
+const regions = {};
+for (const entry of output) {
+  if (entry.regions) {
+    regions[entry.id] = entry.regions.map((r) => [r.x, r.y, r.w, r.h]);
+  }
+}
+const searchText = output.map((entry) => entry.body ?? "");
+
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
+const outDir = path.dirname(OUT);
 fs.writeFileSync(OUT, JSON.stringify(dataset));
+fs.writeFileSync(path.join(outDir, "regions.json"), JSON.stringify(regions));
+fs.writeFileSync(path.join(outDir, "search-text.json"), JSON.stringify(searchText));
 fs.writeFileSync(RAW_OUT, rawLines.join("\n") + "\n");
 console.log(`entries: ${output.length}`);
 console.log(`with Chinese: ${dataset.meta.ocrCoverage} (${Math.round((dataset.meta.ocrCoverage / output.length) * 100)}%)`);
 console.log(`letters: ${dataset.meta.letters.map((l) => `${l.letter}:${l.count}`).join(" ")}`);
 console.log(`size: ${(fs.statSync(OUT).size / 1024 / 1024).toFixed(2)} MB -> ${OUT}`);
+console.log(`size: ${(fs.statSync(path.join(outDir, "regions.json")).size / 1024).toFixed(0)} KB -> regions.json`);
+console.log(`size: ${(fs.statSync(path.join(outDir, "search-text.json")).size / 1024).toFixed(0)} KB -> search-text.json`);
