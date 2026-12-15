@@ -9,12 +9,10 @@ import {
   buildIndex,
   scanUrl,
   searchEntries,
-  snippetFor,
   type DictionaryData,
   type Entry,
   type LetterCount,
 } from "./lib/dictionary";
-import Admin from "./Admin";
 
 const PAGE_SIZE = 120;
 
@@ -22,8 +20,6 @@ interface AppParams {
   q: string;
   letter: string;
   entry: string | null;
-  /** `?admin=1` opens the review/edit CMS page instead of the reader. */
-  admin?: boolean;
 }
 
 function readParams(): AppParams {
@@ -33,7 +29,6 @@ function readParams(): AppParams {
     q: params.get("q") ?? "",
     letter: /^[A-Z]$/.test(rawLetter) ? rawLetter : "A",
     entry: params.get("entry"),
-    admin: params.get("admin") === "1",
   };
 }
 
@@ -102,7 +97,20 @@ function EntryDetail({ entry, onBack }: { entry: Entry; onBack: () => void }) {
           {entry.chinese}
         </p>
       ) : null}
-      <p className="entry-body">{entry.body}</p>
+      <figure className="entry-scan">
+        <a
+          href={`${import.meta.env.BASE_URL}pages/p${String(entry.page).padStart(3, "0")}.jpg`}
+          target="_blank"
+          rel="noreferrer"
+        >
+          <img
+            src={`${import.meta.env.BASE_URL}pages/p${String(entry.page).padStart(3, "0")}.jpg`}
+            alt={`Scan of printed page ${entry.page}`}
+            loading="lazy"
+          />
+        </a>
+        <figcaption>Printed page {entry.page}</figcaption>
+      </figure>
       <div className="entry-actions">
         <a
           className="source-link"
@@ -117,11 +125,9 @@ function EntryDetail({ entry, onBack }: { entry: Entry; onBack: () => void }) {
         </button>
       </div>
       <aside className="caveat">
-        <strong>About this text.</strong> This is an automatic transcription of the
-        1883 printed page. The Amoy romanization is preserved approximately and
-        the Chinese characters are OCR'd from the scanned page image at 300 dpi,
-        so recognition errors are possible — check the scan link above to
-        verify.
+        <strong>About this entry.</strong> The page scan above is shown from the
+        1883 printed book. The Chinese characters are OCR'd from that scan, so
+        recognition errors are possible — check the page image to verify.
       </aside>
     </article>
   );
@@ -148,9 +154,6 @@ function EmptyDetail({ total }: { total: number }) {
 
 export default function App() {
   const [initialParams] = useState<AppParams>(readParams);
-  // The admin CMS has its own component tree; this branch is stable for the
-  // lifetime of the page, so hook order never changes.
-  if (initialParams.admin) return <Admin />;
   const [data, setData] = useState<DictionaryData | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [query, setQuery] = useState(initialParams.q);
@@ -312,9 +315,6 @@ export default function App() {
           <div className="masthead-top">
             <span className="eyebrow">Macgowan · 1883</span>
             <span className="edition">Amoy (Xiamen) Hokkien · First digital edition</span>
-            <a className="admin-link" href="?admin=1" aria-label="Open the review and edit admin page">
-              Admin
-            </a>
           </div>
           <h1>
             English–<em>Amoy</em> Dictionary
@@ -322,8 +322,8 @@ export default function App() {
           <p className="lede">
             A searchable edition of Rev. J. Macgowan&apos;s{" "}
             <cite>English and Chinese Dictionary of the Amoy Dialect</cite>, with
-            English headwords, the Amoy romanization, and the Chinese characters
-            of the original.
+            English headwords, the Chinese characters, and a scan of the page
+            where each entry is found.
           </p>
           <div className="masthead-meta">
             <span>
@@ -453,9 +453,6 @@ export default function App() {
                               text={entry.headword}
                               query={isSearching ? trimmedQuery : ""}
                             />
-                          </span>
-                          <span className="result-snippet">
-                            {snippetFor(entry, trimmedQuery)}
                           </span>
                           {entry.chinese && !trimmedQuery.match(/[\u3400-\u9fff]/) ? (
                             <span className="result-chinese" lang="zh-Hant">

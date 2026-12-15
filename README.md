@@ -46,33 +46,6 @@ startup.
 
 Searching is entirely client-side; there is no backend.
 
-## Review & edit (git-based CMS)
-
-The OCR'd Chinese is good but not perfect, so there is a review workflow for
-checking each entry against the original scan and correcting it by hand. Open
-the admin page from the dev server:
-
-```bash
-npm run dev
-# then open http://localhost:5173/?admin=1
-```
-
-- The left column is the **review queue** (filter by verified / edited / all,
-  search, and jump by letter). On mobile it becomes a list → editor flow.
-- Pick an entry to compare it with the **Open scan ↗** link, fix the headword,
-  Chinese characters, or gloss, and tick **Verified** when it matches the page.
-- **Save & verify →** writes the correction and advances to the next entry.
-
-Every save writes to [`content/edits.json`](content/edits.json) — the one
-file that is the CMS's content — and re-runs the dataset build, so the served
-`dictionary.json` always reflects your edits. Commit that file to version your
-corrections; the build merges it on top of the extracted text, so re-running
-`npm run data:build` never wipes your manual work. **Discard my edits for this
-entry** restores the extracted text for that entry.
-
-The admin page only accepts writes on the dev server (`npm run dev`); a
-production build serves it read-only.
-
 ## Data pipeline
 
 The source is a scan with a two-column layout and an embedded Latin text layer.
