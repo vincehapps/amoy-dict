@@ -1,4 +1,67 @@
-# English–Amoy Dictionary
+# Amoy Dictionary and Audio Bible
+
+This project contains the English–Amoy dictionary web app and two Android apps:
+a dictionary app and an Amoy audio Bible app.
+
+## Android apps
+
+Download the APK files from the [Releases](https://github.com/vincehapps/amoy-dict/releases) page.
+
+| App | File | Size | Use |
+| --- | --- | --- | --- |
+| Amoy Dictionary | `AmoyDictionary.apk` | 109 MB | Most phones (arm64) |
+| Amoy Dictionary | `AmoyDictionary-32bit.apk` | 107 MB | Older 32-bit phones |
+| Amoy Audio Bible | `AmoyBible.apk` | 21 MB | Most phones (arm64) |
+| Amoy Audio Bible | `AmoyBible-32bit.apk` | 19 MB | Older 32-bit phones |
+
+Install the arm64 APK on most modern phones. Use a 32-bit APK only when the
+phone does not support 64-bit apps. The APKs use debug signing.
+
+### Amoy Dictionary app
+
+The app wraps the static dictionary web app in an Android app. It serves the
+web files from the phone, so the dictionary works offline. It includes search,
+A–Z browse, entry pages, and scanned page images.
+
+The Flutter source is in `app/`. The app reads its web files from
+`app/assets/web/`. That folder is not committed because the page images are
+already stored in `public/`. To build the app, run `npm run build`, then copy
+the files from `dist/` into `app/assets/web/`.
+
+```bash
+cd app
+flutter pub get
+flutter build apk --release --split-per-abi
+```
+
+### Amoy Audio Bible app
+
+The app has all 66 books and 1,189 chapters. It shows traditional Chinese,
+simplified Chinese, and English (ESV) text together. Each verse is timed to
+the audio. Tap a verse to jump to it, and use the player to skip, change speed,
+or move between chapters.
+
+The Flutter source is in `bible-app/`. The Chinese text comes from the local
+`chiun` and `chiuns` SWORD modules, and the English text comes from the local
+`esvlite` SWORD module. The chapter data is built with:
+
+```bash
+.venv/bin/python bible-app/tools/build_data.py
+```
+
+The audio is not stored in the APK because it is about 2 GB. The app streams
+the chapter MP3 files from `https://mylists.techtools.ph/amoy/bible-audio/`,
+so it needs internet for audio. The text works offline.
+
+```bash
+cd bible-app
+flutter pub get
+flutter build apk --release --split-per-abi
+```
+
+---
+
+## Dictionary web app
 
 A first working edition of Rev. J. Macgowan's *English and Chinese Dictionary of
 the Amoy Dialect* (1883): a static, searchable web app built from the scanned
