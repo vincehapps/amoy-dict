@@ -118,6 +118,17 @@ def main():
     meta_books = []
     missing_verses = 0
     missing_times = 0
+    # Manual timing overrides for chapters whose published timings do not
+    # line up with the audio. Loaded from timing_overrides.json (per verse).
+    overrides_path = Path(__file__).parent / "timing_overrides.json"
+    timing_overrides = {}
+    if overrides_path.exists():
+        raw_overrides = json.loads(overrides_path.read_text(encoding="utf-8"))
+        for book_num, chapters in raw_overrides.items():
+            for ch_num, verses in chapters.items():
+                timing_overrides[(int(book_num), int(ch_num))] = {
+                    int(v["v"]): (v.get("s"), v.get("e")) for v in verses
+                }
     for book in books:
         num = book["number"]
         # SWORD and the site use the same book order (1..66).
@@ -154,6 +165,9 @@ def main():
                         s = fallback
                 start = verse.get("start")
                 end = verse.get("end")
+                override = timing_overrides.get((num, ch), {}).get(v)
+                if override is not None:
+                    start, end = override
                 if start is None or end is None:
                     missing_times += 1
                 verses.append({

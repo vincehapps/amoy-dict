@@ -1226,3 +1226,54 @@ a {
     animation-iteration-count: 1 !important;
   }
 }
+
+/* App mode (Android wrapper) ------------------------------------------------ */
+
+.app-mode .page {
+  max-width: none;
+  padding: 0 0 0;
+}
+
+.app-topbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  background: rgba(244, 239, 227, 0.96);
+  border-bottom: 1px solid var(--line);
+  backdrop-filter: blur(10px);
+}
+
+.app-topbar .app-title {
+  font-family: var(--serif);
+  font-size: 1.15rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.app-topbar .app-meta {
+  flex: 1;
+  color: var(--ink-faint);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.app-mode .toolbar {
+  padding: 12px 16px 10px;
+  position: sticky;
+  top: 0;
+}
+
+.app-mode .workspace {
+  min-height: calc(100vh - 120px);
+}
+
+.app-mode .detail-pane {
+  padding: 18px 16px 40px;
+}
+
+.app-mode .masthead {
+  display: none;
+}

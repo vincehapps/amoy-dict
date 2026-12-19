@@ -1,5 +1,6 @@
 import {
   useCallback,
+  memo,
   useEffect,
   useMemo,
   useRef,
@@ -27,6 +28,7 @@ interface AppParams {
   entry: string | null;
   page?: number | null;
   guide?: boolean;
+  app?: boolean;
 }
 
 function readParams(): AppParams {
@@ -39,6 +41,7 @@ function readParams(): AppParams {
     entry: params.get("entry"),
     page: Number.isInteger(rawPage) && rawPage > 0 ? rawPage : null,
     guide: params.get("guide") === "1",
+    app: params.get("app") === "1",
   };
 }
 
@@ -48,6 +51,9 @@ function writeUrl(params: AppParams, mode: "push" | "replace" = "replace") {
   search.set("letter", params.letter);
   if (params.entry) search.set("entry", params.entry);
   if (params.page) search.set("page", String(params.page));
+  if (params.app || new URLSearchParams(window.location.search).get("app") === "1") {
+    search.set("app", "1");
+  }
   const url = `${window.location.pathname}?${search.toString()}`;
   window.history[mode === "push" ? "pushState" : "replaceState"](null, "", url);
 }
@@ -139,6 +145,7 @@ function ScanZoom({ entry, onClose }: { entry: Entry; onClose: () => void }) {
             <img
               src={pageImagePath(entry.page)}
               alt={`Scan of printed page ${entry.page}`}
+              decoding="async"
             />
             <ScanHighlights entry={entry} />
           </div>
@@ -148,7 +155,7 @@ function ScanZoom({ entry, onClose }: { entry: Entry; onClose: () => void }) {
   );
 }
 
-function EntryDetail({ entry, onBack }: { entry: Entry; onBack: () => void }) {
+function EntryDetail({ entry, onBack, appMode }: { entry: Entry; onBack: () => void; appMode?: boolean }) {
   const [copied, setCopied] = useState(false);
   const [copiedChinese, setCopiedChinese] = useState(false);
   const [copiedScan, setCopiedScan] = useState(false);
@@ -224,11 +231,12 @@ function EntryDetail({ entry, onBack }: { entry: Entry; onBack: () => void }) {
           onClick={() => setZoomOpen(true)}
           aria-label={`Enlarge scan of printed page ${entry.page}`}
         >
-          <img
-            src={pageImagePath(entry.page)}
-            alt={`Scan of printed page ${entry.page}`}
-            loading="lazy"
-          />
+                      <img
+              src={pageImagePath(entry.page)}
+              alt={`Scan of printed page ${entry.page}`}
+              loading="lazy"
+              decoding="async"
+            />
           <ScanHighlights entry={entry} />
         </button>
         <figcaption>
@@ -244,6 +252,7 @@ function EntryDetail({ entry, onBack }: { entry: Entry; onBack: () => void }) {
         </figcaption>
       </figure>
       <div className="entry-actions">
+        {!appMode ? (
         <a
           className="source-link"
           href={scanUrl(entry)}
@@ -252,6 +261,7 @@ function EntryDetail({ entry, onBack }: { entry: Entry; onBack: () => void }) {
         >
           View original page <span aria-hidden="true">↗</span>
         </a>
+        ) : null}
         <button className="copy-button" type="button" onClick={copyLink}>
           {copied ? "Link copied" : "Copy link"}
         </button>
@@ -292,6 +302,50 @@ function EmptyDetail({ total }: { total: number }) {
   );
 }
 
+interface ResultRowProps {
+  entry: Entry;
+  selected: boolean;
+  query: string;
+  isSearching: boolean;
+  onSelect: (entry: Entry) => void;
+}
+
+const ResultRow = memo(function ResultRow({
+  entry,
+  selected,
+  query,
+  isSearching,
+  onSelect,
+}: ResultRowProps) {
+  return (
+    <li>
+      <button
+        type="button"
+        className={`result${selected ? " is-selected" : ""}`}
+        onClick={() => onSelect(entry)}
+        aria-current={selected ? "true" : undefined}
+      >
+        <span className="result-main">
+          <span className="result-headword">
+            <HighlightedHeadword
+              text={entry.headword}
+              query={isSearching ? query : ""}
+            />
+          </span>
+          {entry.chinese && !query.match(/[\u3400-\u9fff]/) ? (
+            <span className="result-chinese" lang="zh-Hant">
+              {entry.chinese}
+            </span>
+          ) : null}
+        </span>
+        <span className="result-page" title={`Printed page ${entry.page}`}>
+          p. {entry.page}
+        </span>
+      </button>
+    </li>
+  );
+});
+
 export default function App() {
   const [initialParams] = useState<AppParams>(readParams);
   if (initialParams.guide) return <Guide />;
@@ -307,6 +361,7 @@ export default function App() {
   const [pageFilter, setPageFilter] = useState<number | null>(
     initialParams.page ?? null,
   );
+  const [appMode] = useState<boolean>(initialParams.app ?? false);
   const [pageInput, setPageInput] = useState(
     initialParams.page ? String(initialParams.page) : "",
   );
@@ -551,8 +606,19 @@ export default function App() {
   const headingLetter = letters.find((item) => item.letter === letter);
 
   return (
-    <div className={`app${selectedEntry ? " has-selection" : ""}`}>
+    <div className={`app${selectedEntry ? " has-selection" : ""}${appMode ? " app-mode" : ""}`}>
       <div className="page">
+        {appMode ? (
+          <header className="app-topbar">
+            <span className="app-title">Amoy Dictionary</span>
+            <span className="app-meta">
+              {data.meta.totalEntries.toLocaleString()} entries
+            </span>
+            <a className="guide-link" href={`?guide=1${appMode ? "&app=1" : ""}`}>
+              Guide
+            </a>
+          </header>
+        ) : (
         <header className="masthead">
           <div className="masthead-top">
             <span className="eyebrow">Macgowan · 1883</span>
@@ -582,6 +648,7 @@ export default function App() {
             </a>
           </div>
         </header>
+        )}
 
         <div className="toolbar">
           <div className="search-field">
@@ -723,34 +790,14 @@ export default function App() {
               <>
                 <ol className="results-list">
                   {shown.map((entry) => (
-                    <li key={entry.id}>
-                      <button
-                        type="button"
-                        className={`result${entry.id === selectedId ? " is-selected" : ""}`}
-                        onClick={() => selectEntry(entry)}
-                        aria-current={entry.id === selectedId ? "true" : undefined}
-                      >
-                        <span className="result-main">
-                          <span className="result-headword">
-                            <HighlightedHeadword
-                              text={entry.headword}
-                              query={isSearching ? trimmedQuery : ""}
-                            />
-                          </span>
-                          {entry.chinese && !trimmedQuery.match(/[\u3400-\u9fff]/) ? (
-                            <span className="result-chinese" lang="zh-Hant">
-                              {entry.chinese}
-                            </span>
-                          ) : null}
-                        </span>
-                        <span
-                          className="result-page"
-                          title={`Printed page ${entry.page}`}
-                        >
-                          p. {entry.page}
-                        </span>
-                      </button>
-                    </li>
+                    <ResultRow
+                      key={entry.id}
+                      entry={entry}
+                      selected={entry.id === selectedId}
+                      query={trimmedQuery}
+                      isSearching={isSearching}
+                      onSelect={selectEntry}
+                    />
                   ))}
                 </ol>
                 {remaining > 0 ? (
@@ -781,6 +828,7 @@ export default function App() {
               <EntryDetail
                 key={selectedWithRegions.id}
                 entry={selectedWithRegions}
+                appMode={appMode}
                 onBack={() => {
                   setSelectedId(null);
                   writeUrl(
@@ -795,6 +843,7 @@ export default function App() {
           </section>
         </main>
 
+        {!appMode ? (
         <footer className="footer">
           <div className="footer-main">
             <p>
@@ -835,6 +884,7 @@ export default function App() {
             </div>
           </details>
         </footer>
+        ) : null}
       </div>
     </div>
   );

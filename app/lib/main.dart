@@ -52,8 +52,13 @@ class _DictionaryWebViewState extends State<DictionaryWebView> {
       ..setNavigationDelegate(
         NavigationDelegate(
           onNavigationRequest: (request) {
-            // External links (for example the Internet Archive scan) open in
-            // the same WebView; the back button returns to the dictionary.
+            final url = request.url;
+            // Keep navigation inside the bundled app. External websites do not
+            // work well inside the WebView, so block them (the web build hides
+            // these links in app mode anyway).
+            if (!url.startsWith('http://127.0.0.1')) {
+              return NavigationDecision.prevent;
+            }
             return NavigationDecision.navigate;
           },
           onWebResourceError: (error) {
@@ -72,7 +77,7 @@ class _DictionaryWebViewState extends State<DictionaryWebView> {
     }
     _server!.listen(_handleRequest);
     await _controller.loadRequest(
-      Uri.parse('http://127.0.0.1:${_server!.port}/index.html'),
+      Uri.parse('http://127.0.0.1:${_server!.port}/index.html?app=1'),
     );
   }
 

@@ -1,9 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 import 'package:just_audio/just_audio.dart';
+import 'package:path_provider/path_provider.dart';
 
 const Color kPaper = Color(0xFFF3EEE2);
 const Color kPaperDark = Color(0xFFE8DFCC);
@@ -144,6 +147,63 @@ class BibleRepository {
     final encoded = file.split('/').map(Uri.encodeComponent).join('/');
     final base = audioBase.endsWith('/') ? audioBase : '$audioBase/';
     return '$base$encoded';
+  }
+}
+
+/// Manages on-demand downloaded chapter audio for offline listening.
+class AudioCache {
+  static Future<Directory> _baseDir() async {
+    final docs = await getApplicationDocumentsDirectory();
+    final dir = Directory('${docs.path}/bible_audio');
+    if (!await dir.exists()) await dir.create(recursive: true);
+    return dir;
+  }
+
+  static String _localPath(String file) {
+    // file like "07-OT-Judges/07-OT-Judges-02.mp3"
+    return file.replaceAll('/', '_');
+  }
+
+  static Future<File> fileFor(String file) async {
+    final base = await _baseDir();
+    return File('${base.path}/${_localPath(file)}');
+  }
+
+  static Future<bool> isDownloaded(String file) async {
+    final f = await fileFor(file);
+    return f.exists();
+  }
+
+  static Future<void> download(
+    String file, {
+    void Function(double progress)? onProgress,
+  }) async {
+    final url = BibleRepository.audioUrl(file);
+    final f = await fileFor(file);
+    final tmp = File('${f.path}.part');
+    final req = http.Request('GET', Uri.parse(url));
+    final resp = await http.Client().send(req);
+    if (resp.statusCode != 200) {
+      throw Exception('HTTP ${resp.statusCode}');
+    }
+    final total = resp.contentLength ?? 0;
+    int received = 0;
+    final sink = tmp.openWrite();
+    await for (final chunk in resp.stream) {
+      sink.add(chunk);
+      received += chunk.length;
+      if (total > 0 && onProgress != null) {
+        onProgress(received / total);
+      }
+    }
+    await sink.close();
+    if (await f.exists()) await f.delete();
+    await tmp.rename(f.path);
+  }
+
+  static Future<void> delete(String file) async {
+    final f = await fileFor(file);
+    if (await f.exists()) await f.delete();
   }
 }
 
@@ -634,6 +694,9 @@ class _PlayerPageState extends State<PlayerPage> {
   Duration _duration = Duration.zero;
   bool _playing = false;
   bool _buffering = false;
+  bool _downloading = false;
+  double _downloadProgress = 0;
+  bool _downloaded = false;
 
   @override
   void initState() {
@@ -703,10 +766,20 @@ class _PlayerPageState extends State<PlayerPage> {
       _duration = Duration.zero;
     });
     try {
-      final url = BibleRepository.audioUrl(chapter.file);
-      await _player.setUrl(url);
+      final downloaded = await AudioCache.isDownloaded(chapter.file);
+      if (downloaded) {
+        final f = await AudioCache.fileFor(chapter.file);
+        await _player.setFilePath(f.path);
+      } else {
+        final url = BibleRepository.audioUrl(chapter.file);
+        await _player.setUrl(url);
+      }
       if (!mounted) return;
-      setState(() => _loading = false);
+      final isDl = await AudioCache.isDownloaded(chapter.file);
+      setState(() {
+        _loading = false;
+        _downloaded = isDl;
+      });
       if (autoplay) {
         await _player.play();
       }
@@ -716,6 +789,52 @@ class _PlayerPageState extends State<PlayerPage> {
         _loading = false;
         _error = 'Could not load the audio. Check your internet connection.';
       });
+    }
+  }
+
+  Future<void> _downloadCurrent() async {
+    final chapter = _chapter;
+    if (chapter == null || _downloading) return;
+    setState(() {
+      _downloading = true;
+      _downloadProgress = 0;
+    });
+    try {
+      await AudioCache.download(chapter.file, onProgress: (p) {
+        if (mounted) setState(() => _downloadProgress = p);
+      });
+      if (!mounted) return;
+      final wasPlaying = _playing;
+      await _player.stop();
+      await _loadChapter(_chapterNumber, autoplay: wasPlaying);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Downloaded for offline listening.')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Download failed: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _downloading = false);
+    }
+  }
+
+  Future<void> _deleteCurrent() async {
+    final chapter = _chapter;
+    if (chapter == null) return;
+    await AudioCache.delete(chapter.file);
+    if (!mounted) return;
+    final wasPlaying = _playing;
+    await _player.stop();
+    await _loadChapter(_chapterNumber, autoplay: wasPlaying);
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Removed offline copy.')),
+      );
     }
   }
 
@@ -1170,7 +1289,28 @@ class _PlayerPageState extends State<PlayerPage> {
                     onPressed: () => _skip(10),
                     icon: const Icon(Icons.forward_10_rounded, color: kPaper),
                   ),
-                  const SizedBox(width: 18),
+                  const SizedBox(width: 12),
+                  if (_downloading)
+                    SizedBox(
+                      width: 28,
+                      height: 28,
+                      child: CircularProgressIndicator(
+                        value: _downloadProgress > 0 ? _downloadProgress : null,
+                        strokeWidth: 2.5,
+                        color: kPaper,
+                      ),
+                    )
+                  else
+                    IconButton(
+                      tooltip: _downloaded ? 'Remove offline copy' : 'Download for offline',
+                      iconSize: 24,
+                      onPressed: _downloaded ? _deleteCurrent : _downloadCurrent,
+                      icon: Icon(
+                        _downloaded ? Icons.download_done_rounded : Icons.download_rounded,
+                        color: _downloaded ? kRustLight : kPaper,
+                      ),
+                    ),
+                  const SizedBox(width: 12),
                   GestureDetector(
                     onTap: () {
                       final speeds = [0.75, 1.0, 1.25, 1.5];

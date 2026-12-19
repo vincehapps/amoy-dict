@@ -12,13 +12,16 @@ const PAGES = [
  * the PDF so the symbols and tone marks stay accurate.
  */
 export default function Guide() {
+  const appMode =
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("app") === "1";
   return (
     <div className="app">
       <div className="page">
         <header className="masthead guide-head">
           <div className="masthead-top">
             <span className="eyebrow">Macgowan · 1883</span>
-            <a className="guide-back" href="./">
+            <a className="guide-back" href={appMode ? "./?app=1" : "./"}>
               ← Back to dictionary
             </a>
           </div>
@@ -38,13 +41,21 @@ export default function Guide() {
             const src = `${import.meta.env.BASE_URL}guide/${page.file}`;
             return (
               <figure className="guide-page" key={page.file}>
-                <a href={src} target="_blank" rel="noreferrer">
+                {appMode ? (
                   <img
                     src={src}
                     alt={`Introduction, printed ${page.label}`}
                     loading={index === 0 ? "eager" : "lazy"}
                   />
-                </a>
+                ) : (
+                  <a href={src} target="_blank" rel="noreferrer">
+                    <img
+                      src={src}
+                      alt={`Introduction, printed ${page.label}`}
+                      loading={index === 0 ? "eager" : "lazy"}
+                    />
+                  </a>
+                )}
                 <figcaption>
                   {page.label} · {index === 0 ? "Introduction" : "Orthography and pronunciation"}
                 </figcaption>
@@ -53,6 +64,7 @@ export default function Guide() {
           })}
         </main>
 
+        {!appMode ? (
         <footer className="footer">
           <div className="footer-main">
             <p>
@@ -69,6 +81,7 @@ export default function Guide() {
             </p>
           </div>
         </footer>
+        ) : null}
       </div>
     </div>
   );
