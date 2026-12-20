@@ -19,8 +19,8 @@ class AmoyDictionaryApp extends StatelessWidget {
       title: 'Amoy Dictionary',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        scaffoldBackgroundColor: const Color(0xFFF3EEE2),
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF8A4B2A)),
+        scaffoldBackgroundColor: const Color(0xFFFFFFFF),
+        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF0066CC)),
       ),
       home: const DictionaryWebView(),
     );
@@ -45,7 +45,7 @@ class _DictionaryWebViewState extends State<DictionaryWebView> {
     super.initState();
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(const Color(0xFFF3EEE2))
+      ..setBackgroundColor(const Color(0xFFFFFFFF))
       ..setOnConsoleMessage((message) {
         debugPrint('WebView: ${message.message}');
       })

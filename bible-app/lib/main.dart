@@ -8,12 +8,12 @@ import 'package:http/http.dart' as http;
 import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 
-const Color kPaper = Color(0xFFF3EEE2);
-const Color kPaperDark = Color(0xFFE8DFCC);
-const Color kInk = Color(0xFF231F1A);
-const Color kInkSoft = Color(0xFF5B5146);
-const Color kRust = Color(0xFF8A4B2A);
-const Color kRustLight = Color(0xFFB8744A);
+const Color kPaper = Color(0xFFFFFFFF);
+const Color kPaperDark = Color(0xFFF5F5F7);
+const Color kInk = Color(0xFF1D1D1F);
+const Color kInkSoft = Color(0xFF7A7A7A);
+const Color kRust = Color(0xFF0066CC);
+const Color kRustLight = Color(0xFF2997FF);
 
 /// App-wide setting for the Chinese script.
 final ValueNotifier<bool> gSimplified = ValueNotifier<bool>(false);
@@ -289,8 +289,8 @@ class _HomePageState extends State<HomePage> {
                               width: 54,
                               height: 54,
                               decoration: BoxDecoration(
-                                color: const Color(0xFF6B3415),
-                                borderRadius: BorderRadius.circular(14),
+                                color: const Color(0xFF1D1D1F),
+                                borderRadius: BorderRadius.circular(18),
                               ),
                               child: const Icon(
                                 Icons.headphones_rounded,
@@ -307,7 +307,7 @@ class _HomePageState extends State<HomePage> {
                                     simplified ? '厦门话有声圣经' : '廈門話有聲聖經',
                                     style: const TextStyle(
                                       fontSize: 24,
-                                      fontWeight: FontWeight.w800,
+                                      fontWeight: FontWeight.w600,
                                       color: kInk,
                                       letterSpacing: 0.5,
                                     ),
@@ -333,7 +333,7 @@ class _HomePageState extends State<HomePage> {
                           padding: const EdgeInsets.all(4),
                           decoration: BoxDecoration(
                             color: kPaperDark,
-                            borderRadius: BorderRadius.circular(14),
+                            borderRadius: BorderRadius.circular(18),
                           ),
                           child: Row(
                             children: [
@@ -430,7 +430,7 @@ class ScriptToggle extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
         decoration: BoxDecoration(
           color: bg,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(8),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -439,7 +439,7 @@ class ScriptToggle extends StatelessWidget {
               '繁',
               style: TextStyle(
                 color: !simplified ? kRust : fg.withValues(alpha: 0.5),
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600,
                 fontSize: 13,
               ),
             ),
@@ -451,7 +451,7 @@ class ScriptToggle extends StatelessWidget {
               '简',
               style: TextStyle(
                 color: simplified ? kRust : fg.withValues(alpha: 0.5),
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600,
                 fontSize: 13,
               ),
             ),
@@ -478,13 +478,13 @@ class EnglishToggle extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
         decoration: BoxDecoration(
           color: bg,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(8),
         ),
         child: Text(
           'EN',
           style: TextStyle(
             color: showEnglish ? kRust : fg.withValues(alpha: 0.5),
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w600,
             fontSize: 13,
           ),
         ),
@@ -503,9 +503,9 @@ class _BookCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: Colors.white.withValues(alpha: 0.65),
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(18),
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(18),
         onTap: () {
           Navigator.of(context).push(
             MaterialPageRoute(builder: (_) => ChapterPage(book: book)),
@@ -522,7 +522,7 @@ class _BookCard extends StatelessWidget {
                     book.n.toString().padLeft(2, '0'),
                     style: const TextStyle(
                       fontSize: 12,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w600,
                       color: kRust,
                       fontFeatures: [FontFeature.tabularFigures()],
                     ),
@@ -541,7 +541,7 @@ class _BookCard extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontSize: 18,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
                   color: kInk,
                 ),
               ),
@@ -592,7 +592,7 @@ class _ChapterPageState extends State<ChapterPage> {
               children: [
                 Text(
                   bookName(widget.book, simplified: simplified),
-                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 19),
+                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 19),
                 ),
                 Text(
                   widget.book.en,
@@ -622,9 +622,9 @@ class _ChapterPageState extends State<ChapterPage> {
                     final ch = _chapters![i];
                     return Material(
                       color: Colors.white.withValues(alpha: 0.65),
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(18),
                       child: InkWell(
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(18),
                         onTap: () {
                           Navigator.of(context).push(
                             MaterialPageRoute(
@@ -642,7 +642,7 @@ class _ChapterPageState extends State<ChapterPage> {
                               '${ch.c}',
                               style: const TextStyle(
                                 fontSize: 20,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w600,
                                 color: kInk,
                               ),
                             ),
@@ -903,7 +903,7 @@ class _PlayerPageState extends State<PlayerPage> {
               children: [
                 Text(
                   '${bookName(widget.book)} · ${widget.book.en}',
-                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 17),
                 ),
                 const SizedBox(height: 12),
                 Flexible(
@@ -920,13 +920,13 @@ class _PlayerPageState extends State<PlayerPage> {
                       final c = all[i].c;
                       final selected = c == _chapterNumber;
                       return InkWell(
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(8),
                         onTap: () => Navigator.pop(context, c),
                         child: Container(
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
                             color: selected ? kRust : kPaperDark,
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
                             '$c',
@@ -985,7 +985,7 @@ class _PlayerPageState extends State<PlayerPage> {
               children: [
                 Text(
                   bookName(book, simplified: simplified),
-                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
+                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 18),
                 ),
                 Text(
                   '${simplified ? '第' : '第'} $_chapterNumber ${simplified ? '章' : '章'} · ${book.en}',
@@ -1029,9 +1029,9 @@ class _PlayerPageState extends State<PlayerPage> {
                               color: active
                                   ? kRust.withValues(alpha: 0.12)
                                   : Colors.transparent,
-                              borderRadius: BorderRadius.circular(10),
+                              borderRadius: BorderRadius.circular(8),
                               child: InkWell(
-                                borderRadius: BorderRadius.circular(10),
+                                borderRadius: BorderRadius.circular(8),
                                 onTap: () => _seekToVerse(v),
                                 child: Padding(
                                   padding: const EdgeInsets.symmetric(
@@ -1049,7 +1049,7 @@ class _PlayerPageState extends State<PlayerPage> {
                                             '${v.v}',
                                             style: TextStyle(
                                               fontSize: 11,
-                                              fontWeight: FontWeight.w800,
+                                              fontWeight: FontWeight.w600,
                                               color: active ? kRust : kInkSoft,
                                             ),
                                           ),
@@ -1116,16 +1116,9 @@ class _PlayerPageState extends State<PlayerPage> {
     final maxMs = totalMs > 0 ? totalMs.toDouble() : 1.0;
 
     return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFF2A211A),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.18),
-            blurRadius: 16,
-            offset: const Offset(0, -4),
-          ),
-        ],
+      decoration: const BoxDecoration(
+        color: Color(0xFF272729),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
       child: SafeArea(
         top: false,
@@ -1142,7 +1135,7 @@ class _PlayerPageState extends State<PlayerPage> {
                   margin: const EdgeInsets.only(bottom: 8),
                   decoration: BoxDecoration(
                     color: kPaper.withValues(alpha: 0.25),
-                    borderRadius: BorderRadius.circular(2),
+                    borderRadius: BorderRadius.circular(8),
                   ),
                 ),
               ),
@@ -1154,7 +1147,7 @@ class _PlayerPageState extends State<PlayerPage> {
                       Expanded(
                         child: Text(
                           _error!,
-                          style: const TextStyle(color: Color(0xFFF0B9A0), fontSize: 12),
+                          style: const TextStyle(color: Color(0xFFFF3B30), fontSize: 12),
                         ),
                       ),
                       TextButton(
