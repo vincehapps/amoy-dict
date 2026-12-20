@@ -671,7 +671,7 @@ export default function App() {
                   clearSearch();
                 }
               }}
-              placeholder="Search English, 汉字, or Amoy romanization"
+              placeholder="Search English or 汉字"
               aria-label="Search the dictionary"
               autoComplete="off"
               spellCheck={false}

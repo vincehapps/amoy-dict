@@ -20,6 +20,40 @@ class AmoyDictionaryApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF0066CC)),
         scaffoldBackgroundColor: const Color(0xFFFFFFFF),
         useMaterial3: true,
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Color(0xFFFFFFFF),
+          foregroundColor: Color(0xFF1D1D1F),
+          elevation: 0,
+          scrolledUnderElevation: 0,
+        ),
+        inputDecorationTheme: const InputDecorationTheme(
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.all(Radius.circular(9999)),
+            borderSide: BorderSide(color: Color(0xFFE0E0E0)),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.all(Radius.circular(9999)),
+            borderSide: BorderSide(color: Color(0xFFE0E0E0)),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.all(Radius.circular(9999)),
+            borderSide: BorderSide(color: Color(0xFF0066CC), width: 2),
+          ),
+        ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            backgroundColor: const Color(0xFF0066CC),
+            foregroundColor: Colors.white,
+            shape: const StadiumBorder(),
+          ),
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: const Color(0xFF0066CC),
+            side: const BorderSide(color: Color(0xFF0066CC)),
+            shape: const StadiumBorder(),
+          ),
+        ),
       ),
       home: const DictionaryHome(),
     );
@@ -440,7 +474,7 @@ class _DictionaryHomeState extends State<DictionaryHome> {
               controller: _queryController,
               focusNode: _queryFocus,
               decoration: InputDecoration(
-                hintText: 'Search English, 汉字, or Amoy romanization',
+                hintText: 'Search English or 汉字',
                 prefixIcon: const Icon(Icons.search),
                 suffixIcon: query.isNotEmpty
                     ? IconButton(
